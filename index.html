@@ -116,32 +116,30 @@
         <!-- ========================================================= -->
         <div id="workspace-screen" class="hidden flex-1 flex flex-col overflow-hidden">
 
-            <!-- 1. 【頂部狀態列：返回首頁 + 放大倒數計時器 + 右上角復原按鈕】 -->
-            <header class="bg-50-blue text-white px-3 pt-3 pb-2.5 shadow-md z-20 shrink-0">
-                <div class="flex items-center justify-between gap-2">
-                    <!-- 左側：返回首頁與精簡標題 -->
-                    <div class="flex items-center gap-1.5 min-w-0">
+            <!-- 1. 【頂部狀態列：返回首頁 + 上下兩行標題 + 放大倒數計時器 + 右上角復原按鈕】 -->
+            <header class="bg-50-blue text-white px-2.5 pt-2.5 pb-2.5 shadow-md z-20 shrink-0">
+                <div class="flex items-center justify-between gap-1.5">
+                    <!-- 左側：返回首頁與上下兩行精簡標題（避免小螢幕被擠壓成「線」） -->
+                    <div class="flex items-center gap-1.5 shrink-0">
                         <button onclick="backToStartScreen()" title="返回首頁" class="btn-press w-8 h-8 rounded-xl bg-50-blue-light hover:bg-white/20 text-50-yellow font-black text-sm flex items-center justify-center border border-white/15 shrink-0 cursor-pointer">
                             🏠
                         </button>
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-1">
-                                <span class="bg-50-yellow text-50-blue font-black text-[11px] px-1.5 py-0.5 rounded-md leading-none shrink-0">50嵐</span>
-                                <h2 class="font-bold text-xs tracking-wide truncate">現場觀察</h2>
-                            </div>
+                        <div class="flex flex-col items-start justify-center leading-tight">
+                            <span class="bg-50-yellow text-50-blue font-black text-[10px] px-1.5 py-0.5 rounded leading-none">50嵐</span>
+                            <h2 class="font-black text-[11px] text-white tracking-tight mt-0.5 whitespace-nowrap">現場觀察</h2>
                         </div>
                     </div>
 
                     <!-- 右側：放大並向左延伸的倒數計時器 + 右上角復原按鈕 -->
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <button id="timer-btn" onclick="toggleMainTimer()" class="btn-press bg-50-blue-light hover:bg-blue-800 border-2 border-50-yellow/70 rounded-xl px-3.5 py-1.5 flex items-center gap-2.5 transition cursor-pointer shadow-sm">
+                        <button id="timer-btn" onclick="toggleMainTimer()" class="btn-press bg-50-blue-light hover:bg-blue-800 border-2 border-50-yellow/70 rounded-xl px-2.5 sm:px-3.5 py-1.5 flex items-center gap-1.5 sm:gap-2.5 transition cursor-pointer shadow-sm">
                             <span id="timer-icon" class="text-50-yellow text-xs">▶</span>
-                            <span id="main-timer" class="font-mono font-black text-2xl text-50-yellow tracking-wider leading-none">30:00</span>
-                            <span id="timer-status-text" class="text-[11px] font-bold text-blue-100 leading-none">點此開始</span>
+                            <span id="main-timer" class="font-mono font-black text-xl sm:text-2xl text-50-yellow tracking-wider leading-none">30:00</span>
+                            <span id="timer-status-text" class="text-[10px] sm:text-[11px] font-bold text-blue-100 leading-none whitespace-nowrap">點此開始</span>
                         </button>
 
                         <!-- 右上角：復原上一步 -->
-                        <button id="btn-undo" onclick="undoLastAction()" disabled class="btn-press bg-white/15 hover:bg-white/25 disabled:opacity-40 text-white font-bold text-xs px-2.5 py-2.5 rounded-xl border border-white/20 flex items-center gap-1 cursor-pointer transition shrink-0" title="復原上一步">
+                        <button id="btn-undo" onclick="undoLastAction()" disabled class="btn-press bg-white/15 hover:bg-white/25 disabled:opacity-40 text-white font-bold text-[11px] sm:text-xs px-2 sm:px-2.5 py-2.5 rounded-xl border border-white/20 flex items-center gap-1 cursor-pointer transition shrink-0 whitespace-nowrap" title="復原上一步">
                             <span>↩️</span>
                             <span>復原</span>
                         </button>
@@ -316,7 +314,7 @@
         <!-- ========================================================= -->
         <!-- 5. 【彈出視窗：數據預覽與匯出 CSV (30分鐘倒數結束自動跳出)】 -->
         <!-- ========================================================= -->
-        <div id="export-modal" class="hidden absolute inset-0 bg-slate-900/75 backdrop-blur-xs z-50 flex flex-col justify-end sm:justify-center p-3">
+        <div id="export-modal" onclick="if(event.target === this) closeExportModal()" class="hidden absolute inset-0 bg-slate-900/75 backdrop-blur-xs z-50 flex flex-col justify-end sm:justify-center p-3">
             <div class="bg-white rounded-3xl w-full max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
                 <!-- Modal Header -->
                 <div class="bg-50-blue text-white px-4 py-3.5 flex items-center justify-between shrink-0">
@@ -366,7 +364,7 @@
                             <input id="gas-webhook-url" type="url" onchange="saveGasUrl(this.value)" placeholder="貼上 Google Apps Script 網頁應用程式網址..." class="w-full text-[11px] px-2.5 py-1.5 rounded-lg border border-blue-300 bg-white text-slate-700 focus:outline-none">
                         </div>
                         <div class="flex gap-1.5">
-                            <input id="observer-name-input" type="text" onchange="saveObserverName(this.value)" placeholder="輸入你的名字 (作為分頁名稱)" class="w-1/2 text-xs px-2.5 py-2 rounded-xl border border-blue-200 bg-white text-slate-800 font-bold focus:outline-none">
+                            <input id="observer-name-input" type="text" onchange="saveObserverName(this.value)" placeholder="輸入你的名字 (分頁名稱)" class="w-1/2 text-sm px-2.5 py-2 rounded-xl border border-blue-200 bg-white text-slate-800 font-bold focus:outline-none">
                             <button id="btn-upload-gsheet" onclick="uploadToGoogleSheet()" class="btn-press flex-1 bg-50-blue hover:bg-50-blue-light text-50-yellow font-black text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-1 shadow-sm cursor-pointer">
                                 <span>🚀</span>
                                 <span>上傳雲端表單</span>
@@ -1249,6 +1247,11 @@
             }
 
             modal.classList.remove('hidden');
+        }
+
+        function closeExportModal() {
+            const modal = document.getElementById('export-modal');
+            if (modal) modal.classList.add('hidden');
         }
 
         function toggleGasSettings() {
