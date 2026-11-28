@@ -354,12 +354,32 @@
 
                 <!-- 匯出與重置操作按鈕 -->
                 <div class="p-3 bg-slate-50 border-t border-slate-200 space-y-2 shrink-0">
+                    <!-- Google Sheet 雲端共編上傳區 -->
+                    <div class="bg-blue-50/90 border border-blue-200 rounded-2xl p-2.5 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-black text-50-blue">☁️ 同步至共編 Google Sheet（自動開新分頁）</span>
+                            <a href="https://docs.google.com/spreadsheets/d/1PrFJd3OXouMorvFA9RUuicNOFRirw85GYUM7JvE7J-o/edit?usp=sharing" target="_blank" class="text-[10px] font-black text-emerald-700 bg-emerald-100 hover:bg-emerald-200 px-2 py-0.5 rounded-md transition">
+                                📊 開啟共編總表 ↗
+                            </a>
+                        </div>
+                        <div id="gas-url-box" class="hidden space-y-1">
+                            <input id="gas-webhook-url" type="url" onchange="saveGasUrl(this.value)" placeholder="貼上 Google Apps Script 網頁應用程式網址..." class="w-full text-[11px] px-2.5 py-1.5 rounded-lg border border-blue-300 bg-white text-slate-700 focus:outline-none">
+                        </div>
+                        <div class="flex gap-1.5">
+                            <input id="observer-name-input" type="text" onchange="saveObserverName(this.value)" placeholder="輸入你的名字 (作為分頁名稱)" class="w-1/2 text-xs px-2.5 py-2 rounded-xl border border-blue-200 bg-white text-slate-800 font-bold focus:outline-none">
+                            <button id="btn-upload-gsheet" onclick="uploadToGoogleSheet()" class="btn-press flex-1 bg-50-blue hover:bg-50-blue-light text-50-yellow font-black text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-1 shadow-sm cursor-pointer">
+                                <span>🚀</span>
+                                <span>上傳雲端表單</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-2 gap-2">
-                        <button onclick="downloadCSV()" class="btn-press bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-3 rounded-xl flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
+                        <button onclick="downloadCSV()" class="btn-press bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-2.5 rounded-xl flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
                             <span>⬇️</span>
                             <span>下載 Excel (.csv)</span>
                         </button>
-                        <button onclick="copyTableText()" class="btn-press bg-50-blue hover:bg-50-blue-light text-50-yellow font-black text-xs py-3 rounded-xl flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
+                        <button onclick="copyTableText()" class="btn-press bg-slate-700 hover:bg-slate-800 text-white font-black text-xs py-2.5 rounded-xl flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
                             <span>📋</span>
                             <span>複製表格文字</span>
                         </button>
@@ -411,6 +431,9 @@
         const STORAGE_KEY = '50lan_observer_v7';
         const DEFAULT_SECONDS = 30 * 60; // 30 分鐘
 
+        // 【★ 只要在這裡貼上你部署好的 Google Apps Script 網址 (/exec)，所有人就完全不用手動貼網址！】
+        const DEFAULT_GAS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbwWtVgAgea08WHgSmWc5njtSQZNU0UwVW-akRY306Euqd7OfsMCwPLSvVnA17HSCogF/exec';
+
         // 狀態定義（純手動推進，不再自動跳轉）:
         // 'arrived'  -> 1.剛抵達 (線右邊第二區，紀錄 T1)
         // 'queuing'  -> 2.排隊等待中 (線右邊第一區，手動點「開始排隊」切換)
@@ -424,7 +447,9 @@
             isDoneExpanded: false,
             isMapCollapsed: false,
             nextCustomerNumber: 1,
-            customers: []
+            customers: [],
+            observerName: '',
+            gasWebhookUrl: DEFAULT_GAS_WEBHOOK_URL
         };
 
         let historyStack = [];
@@ -455,7 +480,9 @@
                     isDoneExpanded: state.isDoneExpanded,
                     isMapCollapsed: state.isMapCollapsed,
                     nextCustomerNumber: state.nextCustomerNumber,
-                    customers: state.customers
+                    customers: state.customers,
+                    observerName: state.observerName,
+                    gasWebhookUrl: state.gasWebhookUrl
                 }));
             } catch (e) {
                 // 忽略無痕模式或受限預覽框儲存錯誤
@@ -472,6 +499,10 @@
                     if (typeof parsed.isMapCollapsed === 'boolean') state.isMapCollapsed = parsed.isMapCollapsed;
                     if (typeof parsed.nextCustomerNumber === 'number') state.nextCustomerNumber = parsed.nextCustomerNumber;
                     if (Array.isArray(parsed.customers)) state.customers = parsed.customers;
+                    if (typeof parsed.observerName === 'string') state.observerName = parsed.observerName;
+                    if (typeof parsed.gasWebhookUrl === 'string' && parsed.gasWebhookUrl.startsWith('https://script.google.com/')) {
+                        state.gasWebhookUrl = parsed.gasWebhookUrl;
+                    }
                 } else {
                     state.customers = createDefaultDemoCustomers();
                     state.nextCustomerNumber = 4;
@@ -1198,12 +1229,109 @@
 
             const fallbackBox = document.getElementById('copy-fallback-box');
             if (fallbackBox) fallbackBox.classList.add('hidden');
+
+            const nameInput = document.getElementById('observer-name-input');
+            const urlInput = document.getElementById('gas-webhook-url');
+            const urlBox = document.getElementById('gas-url-box');
+            const effectiveUrl = (state.gasWebhookUrl && state.gasWebhookUrl.startsWith('https://script.google.com/'))
+                ? state.gasWebhookUrl
+                : DEFAULT_GAS_WEBHOOK_URL;
+
+            if (nameInput) nameInput.value = state.observerName || '';
+            if (urlInput) urlInput.value = effectiveUrl.startsWith('https://') ? effectiveUrl : '';
+            // 只要程式碼裡已經寫好有效網址，就永遠隱藏網址設定框，讓朋友零門檻一鍵上傳
+            if (urlBox) {
+                if (effectiveUrl.startsWith('https://script.google.com/')) {
+                    urlBox.classList.add('hidden');
+                } else {
+                    urlBox.classList.remove('hidden');
+                }
+            }
+
             modal.classList.remove('hidden');
         }
 
-        function closeExportModal() {
-            const modal = document.getElementById('export-modal');
-            if (modal) modal.classList.add('hidden');
+        function toggleGasSettings() {
+            const urlBox = document.getElementById('gas-url-box');
+            if (urlBox) urlBox.classList.toggle('hidden');
+        }
+
+        function saveObserverName(val) {
+            state.observerName = val.trim();
+            saveState();
+        }
+
+        function saveGasUrl(val) {
+            state.gasWebhookUrl = val.trim();
+            saveState();
+            showToast('✅ 已儲存 Google Sheet 連線網址');
+        }
+
+        async function uploadToGoogleSheet() {
+            const url = ((state.gasWebhookUrl && state.gasWebhookUrl.startsWith('https://script.google.com/'))
+                ? state.gasWebhookUrl
+                : DEFAULT_GAS_WEBHOOK_URL).trim();
+
+            if (!url || !url.startsWith('https://script.google.com/')) {
+                const urlBox = document.getElementById('gas-url-box');
+                if (urlBox) urlBox.classList.remove('hidden');
+                showToast('⚠️ 尚未填入 Apps Script 網址，請先部署並貼入程式碼');
+                return;
+            }
+
+            const rows = computeSurveyMetrics();
+            if (rows.length === 0) {
+                showToast('⚠️ 目前沒有觀察數據可上傳');
+                return;
+            }
+
+            const btn = document.getElementById('btn-upload-gsheet');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span>⏳</span><span>傳送中...</span>';
+            }
+
+            const observerName = (state.observerName || '觀察員').trim();
+            const now = new Date();
+            const sheetTitle = `${observerName}_${padZero(now.getMonth() + 1)}${padZero(now.getDate())}_${padZero(now.getHours())}${padZero(now.getMinutes())}`;
+
+            const payload = {
+                sheetTitle: sheetTitle,
+                observerName: observerName,
+                headers: [
+                    '顧客編號', '目前狀態', '到達時間(幾點幾分)', '到達精確時間',
+                    '開始點餐時間', '點完餐時間', '拿到飲料時間',
+                    '到達間隔時間(秒)', '排隊等待時間(秒)', '點餐服務時間(秒)',
+                    '取餐等待時間(秒)', '總耗時(秒)', '點餐數量(杯)'
+                ],
+                rows: rows.map(r => [
+                    `#${r.num}`, r.statusLabel, r.arrivalHM, r.arrivalFull,
+                    r.t2Full, r.t3Full, r.t4Full,
+                    r.interArrivalSec !== null ? r.interArrivalSec : '',
+                    r.queueWaitSec !== null ? r.queueWaitSec : '',
+                    r.orderServiceSec !== null ? r.orderServiceSec : '',
+                    r.pickupWaitSec !== null ? r.pickupWaitSec : '',
+                    r.totalSec !== null ? r.totalSec : '',
+                    r.cups
+                ])
+            };
+
+            try {
+                await fetch(url, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                showToast(`🎉 已送出！將自動建立分頁「${sheetTitle}」`);
+            } catch (err) {
+                showToast('❌ 上傳失敗，請檢查網路或網址是否正確');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<span>🚀</span><span>上傳雲端表單</span>';
+                }
+            }
         }
 
         function generateCSVContent() {
